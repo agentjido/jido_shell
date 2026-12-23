@@ -83,11 +83,17 @@ defmodule Jido.Shell.MixProject do
       {:git_hooks, "~> 0.8", only: [:dev, :test], runtime: false},
       {:git_ops, "~> 2.9", only: :dev, runtime: false},
       {:mimic, "~> 2.0", only: :test},
+      {:plumbline, "~> 0.9.0", only: plumbline_envs(), runtime: false},
       {:stream_data, "~> 1.0", only: [:dev, :test]},
 
       # Code generation
       {:igniter, "~> 0.7", optional: true}
     ]
+  end
+
+  # Plumbline requires Elixir 1.20. Keep the dependency in the lock on older versions.
+  defp plumbline_envs do
+    if Version.match?(System.version(), "~> 1.20"), do: [:dev, :test], else: []
   end
 
   defp vfs_dep do
