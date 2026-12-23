@@ -1,16 +1,19 @@
 defmodule Mix.Tasks.JidoShell.Install.Docs do
   @moduledoc false
 
+  @doc "Returns the one-line summary of `mix jido_shell.install`."
   @spec short_doc() :: String.t()
   def short_doc do
     "Install and configure Jido Shell for use in an application."
   end
 
+  @doc "Returns the example command for the installer."
   @spec example() :: String.t()
   def example do
     "mix jido_shell.install"
   end
 
+  @doc "Returns the installer's module documentation."
   @spec long_doc() :: String.t()
   def long_doc do
     """

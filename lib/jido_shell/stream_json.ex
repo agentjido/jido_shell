@@ -17,6 +17,33 @@ defmodule Jido.Shell.StreamJson do
   @type heartbeat_callback :: (non_neg_integer() -> any())
   @type fallback_eligible_callback :: (term() -> boolean())
 
+  @doc """
+  Runs `command` in `cwd` and returns its output with every JSON object line decoded.
+
+  The command streams through `session_server_mod` when that module exports
+  `subscribe/2`, `unsubscribe/2` and `run_command/3`. If streaming fails with a
+  reason the fallback check accepts, the command runs through
+  `shell_agent_mod.run/3` and the buffered output is parsed instead. By default
+  the fallback applies when the session server API is missing or the session
+  does not exist.
+
+  Returns `{:ok, output, events}` with events in output order, or
+  `{:error, reason}`, including `{:error, :timeout}` when streaming exceeds the
+  timeout.
+
+  ## Options
+
+    * `:timeout` - overall limit in milliseconds (default `300_000`)
+    * `:heartbeat_interval_ms` - idle time before `:on_heartbeat` fires
+      (default `5_000`)
+    * `:on_mode` - receives `"session_server_stream"` or `"shell_agent_fallback"`
+    * `:on_event` - receives each decoded JSON object
+    * `:on_raw_line` - receives each non-empty line that is not a JSON object
+    * `:on_heartbeat` - receives the idle time in milliseconds
+    * `:fallback_eligible?` - decides whether a streaming error falls back
+
+  Callback errors are ignored.
+  """
   @spec run(module(), module(), String.t(), String.t(), String.t(), keyword()) ::
           {:ok, String.t(), [map()]} | {:error, term()}
   def run(shell_agent_mod, session_server_mod, session_id, cwd, command, opts \\ [])

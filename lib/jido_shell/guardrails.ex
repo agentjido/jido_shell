@@ -21,6 +21,13 @@ defmodule Jido.Shell.Guardrails do
   @type option :: {:rules, [module()]}
   @type options :: [option()]
 
+  @doc """
+  Runs the guardrail rules against `project_root`.
+
+  Uses `configured_rules/0` unless the `:rules` option lists other modules.
+  Returns `:ok` or `{:error, violations}` with the findings of every rule.
+  Raises `ArgumentError` when a rule is not a module that defines `check/1`.
+  """
   @spec check(String.t(), options()) :: :ok | {:error, [violation()]}
   def check(project_root \\ File.cwd!(), opts \\ []) when is_binary(project_root) and is_list(opts) do
     violations =
@@ -31,9 +38,14 @@ defmodule Jido.Shell.Guardrails do
     if violations == [], do: :ok, else: {:error, violations}
   end
 
+  @doc "Returns the built-in namespace and layout rules."
   @spec default_rules() :: [module()]
   def default_rules, do: @default_rules
 
+  @doc """
+  Returns the built-in rules followed by the `:guardrail_rules` from the
+  `:jido_shell` application environment, without duplicates.
+  """
   @spec configured_rules() :: [module()]
   def configured_rules do
     @default_rules
@@ -41,6 +53,7 @@ defmodule Jido.Shell.Guardrails do
     |> Enum.uniq()
   end
 
+  @doc "Formats violations as a failure message with one line per violation."
   @spec format_violations([violation()]) :: String.t()
   def format_violations(violations) when is_list(violations) do
     header =
