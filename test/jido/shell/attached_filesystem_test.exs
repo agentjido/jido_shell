@@ -80,6 +80,28 @@ defmodule Jido.Shell.AttachedFilesystemTest do
     assert :ets.tab2list(:jido_shell_vfs_mounts) |> Enum.sort() == before
   end
 
+  test "start_with_filesystem_pid returns the attached session's process", %{fs: fs, storage: storage} do
+    {:ok, pid} = ShellSession.start_with_filesystem_pid(fs)
+    {:ok, state} = ShellSessionServer.get_state(pid)
+
+    assert {:ok, ^pid} = ShellSession.lookup(state.id)
+    assert "attached-" <> _ = state.workspace_id
+    assert state.meta.attached_filesystem
+
+    :ok = Jido.VFS.write(fs, "shared", "from storage")
+    assert {:ok, "from storage"} = Agent.run(pid, "cat /shared")
+
+    assert :ok = ShellSession.stop(pid)
+    assert VFS.list_mounts(state.workspace_id) == []
+    assert Process.alive?(storage)
+  end
+
+  test "start_with_filesystem_pid returns the startup error", %{fs: fs} do
+    before = :ets.tab2list(:jido_shell_vfs_mounts) |> Enum.sort()
+    assert {:error, _} = ShellSession.start_with_filesystem_pid(fs, backend: {NotABackend, %{}})
+    assert :ets.tab2list(:jido_shell_vfs_mounts) |> Enum.sort() == before
+  end
+
   test "a retired namespace monitor cannot remove a new mount", %{fs: fs} do
     id = "reuse-#{System.unique_integer([:positive])}"
     owner = spawn(fn -> receive do: (:stop -> :ok) end)

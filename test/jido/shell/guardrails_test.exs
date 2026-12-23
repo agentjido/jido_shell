@@ -37,6 +37,39 @@ defmodule Jido.Shell.GuardrailsTest do
            end)
   end
 
+  defmodule NoCheckRule do
+  end
+
+  defmodule CleanRule do
+    def check(_project_root), do: :ok
+  end
+
+  test "check/2 accepts :ok from a rule and rejects a rule without check/1" do
+    assert :ok = Guardrails.check(File.cwd!(), rules: [CleanRule])
+
+    assert_raise ArgumentError, ~r/NoCheckRule must define check\/1/, fn ->
+      Guardrails.check(File.cwd!(), rules: [NoCheckRule])
+    end
+  end
+
+  test "configured_rules/0 starts with the default rules" do
+    assert [_ | _] = defaults = Guardrails.default_rules()
+    assert Enum.take(Guardrails.configured_rules(), length(defaults)) == defaults
+  end
+
+  test "format_violations/1 puts one line per violation under the failure header" do
+    message =
+      Guardrails.format_violations([
+        {:collapsed_namespace_module, %{path: "lib/bad.ex", line: 3, module: "JidoShell.Bad"}},
+        {:legacy_layout_path, %{path: "lib/jido/shell/old.ex"}}
+      ])
+
+    assert [header, collapsed, legacy] = String.split(message, "\n")
+    assert header =~ "Jido.Shell guardrails failed"
+    assert collapsed =~ "`JidoShell.Bad` in `lib/bad.ex:3`"
+    assert legacy =~ "legacy layout path `lib/jido/shell/old.ex`"
+  end
+
   defp new_temp_project_root(prefix) do
     path =
       Path.join(

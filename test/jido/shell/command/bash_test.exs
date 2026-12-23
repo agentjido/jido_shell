@@ -85,6 +85,30 @@ defmodule Jido.Shell.Command.BashTest do
       assert {:output, "a.txt\n"} in events
     end
 
+    test "resolves a relative script path against the session cwd", %{state: state, workspace_id: workspace_id} do
+      :ok = VFS.mkdir(workspace_id, "/scripts")
+      :ok = VFS.write_file(workspace_id, "/scripts/hi.sh", "echo from relative")
+
+      {result, events} =
+        capture_events(fn emit ->
+          Bash.run(%{state | cwd: "/scripts"}, %{args: ["../scripts/./hi.sh"]}, emit)
+        end)
+
+      assert {:ok, nil} = result
+      assert {:output, "from relative\n"} in events
+    end
+
+    test "rejects malformed invocations with the usage message", %{state: state} do
+      for args <- [[], ["-c"], ["-c", "echo a", "echo b"], ["one.sh", "two.sh"]] do
+        assert {:error,
+                %Jido.Shell.Error{
+                  code: {:validation, :invalid_args},
+                  context: %{command: "bash", zoi_errors: [%{message: "usage: bash -c \"<script>\" | bash <file>"}]}
+                }} = Bash.run(state, %{args: args}, fn _event -> flunk("no output expected") end),
+               "expected a usage error for #{inspect(args)}"
+      end
+    end
+
     test "returns error when script file does not exist", %{state: state} do
       result = Bash.run(state, %{args: ["/scripts/missing.sh"]}, fn _event -> :ok end)
 

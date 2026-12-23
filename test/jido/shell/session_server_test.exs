@@ -41,6 +41,47 @@ defmodule Jido.Shell.ShellSessionServerTest do
     def cancel(_state, _ref), do: {:error, :cancel_rejected}
   end
 
+  # Raises or throws on request so tests can check that a faulty backend
+  # cannot take down its session.
+  defmodule FaultyBackend do
+    @behaviour Jido.Shell.Backend
+
+    @impl true
+    def init(config), do: {:ok, config}
+
+    @impl true
+    def execute(_state, "raise", [], _opts), do: raise("execute exploded")
+    def execute(_state, "throw", [], _opts), do: throw(:execute_thrown)
+
+    def execute(state, "report_opts", [], opts) do
+      send(state.test_pid, {:exec_opts, opts})
+      send(state.session_pid, {:command_finished, {:ok, nil}})
+      {:ok, make_ref(), state}
+    end
+
+    def execute(state, "move " <> path, [], _opts) do
+      send(state.session_pid, {:command_finished, {:ok, {:state_update, %{cwd: path}}}})
+      {:ok, make_ref(), state}
+    end
+
+    def execute(state, "hang", [], _opts), do: {:ok, make_ref(), state}
+
+    @impl true
+    def cancel(_state, _ref), do: raise("cancel exploded")
+
+    @impl true
+    def terminate(state) do
+      send(state.test_pid, :terminate_called)
+      throw(:terminate_thrown)
+    end
+
+    @impl true
+    def cwd(state), do: {:ok, state.cwd, state}
+
+    @impl true
+    def cd(_state, _path), do: raise("cd exploded")
+  end
+
   describe "start_link/1" do
     test "starts a session server" do
       session_id = ShellSession.generate_id()
@@ -298,6 +339,105 @@ defmodule Jido.Shell.ShellSessionServerTest do
       assert {:ok, :accepted} = ShellSessionServer.run_command(session_id, "echo retry")
       assert_receive {:jido_shell_session, ^session_id, {:output, "retry\n"}}, @event_timeout
       assert_receive {:jido_shell_session, ^session_id, :command_done}, @event_timeout
+    end
+  end
+
+  describe "faulty backends" do
+    setup do
+      session_id = ShellSession.generate_id()
+
+      # start, not start_link: the stop test must not take the test process down.
+      {:ok, pid} =
+        GenServer.start(
+          ShellSessionServer,
+          [session_id: session_id, workspace_id: "test", backend: {FaultyBackend, %{test_pid: self()}}],
+          name: ShellSession.via_registry(session_id)
+        )
+
+      on_exit(fn -> if Process.alive?(pid), do: Process.exit(pid, :kill) end)
+      {:ok, :subscribed} = ShellSessionServer.subscribe(session_id, self())
+      %{session_id: session_id, pid: pid}
+    end
+
+    test "turns execute exceptions and throws into start_failed errors", %{session_id: session_id, pid: pid} do
+      assert {:error,
+              %Jido.Shell.Error{
+                code: {:command, :start_failed},
+                context: %{line: "raise", reason: {:backend_exception, "execute exploded"}}
+              }} = ShellSessionServer.run_command(session_id, "raise")
+
+      assert {:error,
+              %Jido.Shell.Error{
+                code: {:command, :start_failed},
+                context: %{line: "throw", reason: {:backend_throw, :throw, :execute_thrown}}
+              }} = ShellSessionServer.run_command(session_id, "throw")
+
+      assert Process.alive?(pid)
+      assert {:ok, %{history: [], current_command: nil}} = ShellSessionServer.get_state(session_id)
+    end
+
+    test "reports a raising cancel and keeps the command", %{session_id: session_id} do
+      assert {:ok, :accepted} = ShellSessionServer.run_command(session_id, "hang")
+
+      assert {:error,
+              %Jido.Shell.Error{
+                code: {:command, :cancel_failed},
+                context: %{line: "hang", reason: {:backend_exception, "cancel exploded"}}
+              }} = ShellSessionServer.cancel(session_id)
+
+      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:command, :cancel_failed}}}},
+                     @event_timeout
+
+      assert {:ok, %{current_command: %{line: "hang"}}} = ShellSessionServer.get_state(session_id)
+    end
+
+    test "keeps the new cwd when the backend cd raises", %{session_id: session_id} do
+      assert {:ok, :accepted} = ShellSessionServer.run_command(session_id, "move /next")
+      assert_receive {:jido_shell_session, ^session_id, {:cwd_changed, "/next"}}, @event_timeout
+      assert_receive {:jido_shell_session, ^session_id, :command_done}, @event_timeout
+      assert {:ok, %{cwd: "/next", current_command: nil}} = ShellSessionServer.get_state(session_id)
+    end
+
+    test "stops cleanly when cancel and terminate fail during shutdown", %{session_id: session_id, pid: pid} do
+      assert {:ok, :accepted} = ShellSessionServer.run_command(session_id, "hang")
+      assert :ok = GenServer.stop(pid)
+      assert_received :terminate_called
+    end
+
+    test "passes execution limits from strings, nested maps and keyword lists", %{session_id: session_id} do
+      run = fn opts ->
+        {:ok, :accepted} = ShellSessionServer.run_command(session_id, "report_opts", opts)
+        assert_receive {:exec_opts, exec_opts}, @event_timeout
+        assert_receive {:jido_shell_session, ^session_id, :command_done}, @event_timeout
+        {Keyword.get(exec_opts, :timeout), Keyword.get(exec_opts, :output_limit)}
+      end
+
+      assert {250, 1024} =
+               run.(execution_context: %{"limits" => %{"max_runtime_ms" => "250", "max_output_bytes" => 1024}})
+
+      assert {75, 64} = run.(execution_context: [limits: [max_runtime_ms: 75], max_output_bytes: "64"])
+
+      # Zero, negative, partly numeric and non-map limits are ignored.
+      assert {nil, nil} =
+               run.(execution_context: %{limits: %{max_runtime_ms: 0, max_output_bytes: "12kb"}})
+
+      assert {nil, nil} = run.(execution_context: %{limits: "fast", max_runtime_ms: -5})
+      assert {nil, nil} = run.(execution_context: %{limits: [1, 2]})
+    end
+  end
+
+  describe "invalid backend specs" do
+    test "rejects a backend spec that is not a module" do
+      Process.flag(:trap_exit, true)
+
+      assert {:error, %Jido.Shell.Error{code: {:session, :invalid_state_transition}, context: context}} =
+               ShellSessionServer.start_link(
+                 session_id: ShellSession.generate_id(),
+                 workspace_id: "test",
+                 backend: "local"
+               )
+
+      assert context.reason == {:invalid_backend_spec, "local"}
     end
   end
 

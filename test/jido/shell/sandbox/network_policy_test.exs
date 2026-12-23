@@ -91,6 +91,24 @@ defmodule Jido.Shell.Sandbox.NetworkPolicyTest do
       assert :ok = NetworkPolicy.enforce("curl -p 8443 example.com", context)
     end
 
+    test "default :allow permits unlisted targets but still applies blocklists" do
+      context = %{network: %{default: :allow, block_domains: ["blocked.test"], block_ports: [8443]}}
+
+      assert :ok = NetworkPolicy.enforce("curl https://open.example.com", context)
+
+      assert {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}} =
+               NetworkPolicy.enforce("curl https://blocked.test/path", context)
+
+      # The port in a URL counts, as does a port joined to -p.
+      assert {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}} =
+               NetworkPolicy.enforce("curl https://open.example.com:8443/path", context)
+
+      assert {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}} =
+               NetworkPolicy.enforce("nc -p8443 open.example.com", context)
+
+      assert :ok = NetworkPolicy.enforce("nc -p8444 open.example.com", context)
+    end
+
     test "supports long port flags" do
       context = %{
         network: %{
