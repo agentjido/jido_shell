@@ -40,7 +40,9 @@ defmodule Jido.Shell.ShellSession.State do
               meta: Zoi.map() |> Zoi.default(%{}),
               transports: Zoi.any() |> Zoi.default(MapSet.new()),
               current_command: Zoi.any() |> Zoi.nullish(),
-              backend: Zoi.any() |> Zoi.default(Jido.Shell.Backend.Local),
+              # The atom form stores the module name without a compile-time
+              # dependency, which would close a cycle through Backend.Local.
+              backend: Zoi.any() |> Zoi.default(:"Elixir.Jido.Shell.Backend.Local"),
               backend_state: Zoi.any() |> Zoi.nullish()
             },
             coerce: true
