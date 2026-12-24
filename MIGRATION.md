@@ -166,9 +166,15 @@ teardown = Jido.Shell.Environment.Sprite.teardown(session_id, sprite_name: works
 
 ## Consolidated Jido v3 compatibility
 
-Shell keeps its standalone runtime. `Jido.Shell.Agent` is a synchronous session
-API; it is not a `Jido.Agent` implementation. Hosts own Action wrappers and
-Signal routing. Use consolidated `jido` for both modules.
+`jido_shell` is deprecated. `Jido.Shell` continues in
+[jido_realm](https://github.com/agentjido/jido_realm); see
+[jido_realm#62](https://github.com/agentjido/jido_realm/issues/62). The notes
+below record the standalone package as checked on 2026-11-14 and apply to its
+last releases.
+
+`Jido.Shell.Agent` is a synchronous session API; it is not a `Jido.Agent`
+implementation. Hosts own Action wrappers and Signal routing. Use consolidated
+`jido` for both modules.
 
 The public session contract keeps string session IDs, tuple results, and
 `{:jido_shell_session, session_id, event}` notifications. A host must stop each
