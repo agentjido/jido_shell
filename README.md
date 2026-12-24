@@ -73,9 +73,14 @@ mix jido_shell --workspace my_workspace
 
 receive do
   {:jido_shell_session, ^session_id, {:output, chunk}} -> IO.write(chunk)
+end
+
+receive do
   {:jido_shell_session, ^session_id, :command_done} -> :ok
 end
 
+# Cancel applies only while a command is running.
+{:ok, :accepted} = Jido.Shell.ShellSessionServer.run_command(session_id, "sleep 30")
 {:ok, :cancelled} = Jido.Shell.ShellSessionServer.cancel(session_id)
 :ok = Jido.Shell.ShellSession.stop(session_id)
 ```
@@ -215,7 +220,17 @@ mkdir /tmp && cd /tmp && pwd
 
 `bash -c "..."` executes scripts through registered Jido.Shell commands (not the host shell).
 
-Network-style commands are denied by default. Allow per command with `execution_context.network`:
+Network-style commands (`curl`, `wget`, `ssh` and similar) are denied by default:
+
+```elixir
+{:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}} =
+  Jido.Shell.Agent.run(session, "bash -c \"curl https://example.com:8443\"")
+```
+
+Allow them per command with `execution_context.network`. The policy only
+permits the call; the command itself must still be registered. The built-in
+registry has no network commands, so without one this returns
+`{:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}`:
 
 ```elixir
 Jido.Shell.Agent.run(
@@ -292,9 +307,9 @@ Event payloads:
 {:ok, output} = Jido.Shell.Agent.run(session, "ls /code")
 ```
 
-## Breaking Changes in V1 Hardening
+## Migration
 
-Major V1 hardening changes are documented in [MIGRATION.md](MIGRATION.md).
+Breaking changes to the hardened session and namespace surface are documented in [MIGRATION.md](MIGRATION.md).
 
 ## Contributing
 
@@ -306,7 +321,7 @@ Apache-2.0. See [LICENSE](LICENSE).
 
 ## Package Purpose
 
-`jido_shell` is the shell/session execution layer for Jido, including backend abstraction (local/sprite), command execution helpers, and shell-side runtime tooling.
+`jido_shell` is the shell/session execution layer for Jido, including backend abstraction (local, bash, lua, ssh and sprite), command execution helpers, and shell-side runtime tooling.
 
 ## Testing Paths
 
@@ -319,6 +334,9 @@ Apache-2.0. See [LICENSE](LICENSE).
 Attach a session to an existing VFS filesystem without transferring ownership:
 
 ```elixir
+filesystem = Jido.VFS.Adapter.InMemory.configure(name: :shared_fs)
+{:ok, _storage} = Jido.VFS.Adapter.InMemory.start_link(filesystem)
+
 {:ok, session} = Jido.Shell.Agent.new(filesystem)
 {:ok, output} = Jido.Shell.Agent.run(session, "cat /file.txt")
 :ok = Jido.Shell.Agent.stop(session)

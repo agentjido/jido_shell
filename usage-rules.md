@@ -61,7 +61,7 @@ filesystem access goes through bridged Jido commands and the VFS.
 
 ```elixir
 # Get current directory
-cwd = Jido.Shell.Agent.cwd(session)
+{:ok, cwd} = Jido.Shell.Agent.cwd(session)
 
 # Get full state
 {:ok, state} = Jido.Shell.Agent.state(session)

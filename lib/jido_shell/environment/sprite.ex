@@ -20,11 +20,7 @@ defmodule Jido.Shell.Environment.Sprite do
           workspace_id: String.t()
         }
 
-  @type teardown_result :: %{
-          teardown_verified: boolean(),
-          teardown_attempts: pos_integer(),
-          warnings: [String.t()] | nil
-        }
+  @type teardown_result :: Jido.Shell.Environment.teardown_result()
 
   @impl true
   @spec provision(String.t(), map(), keyword()) :: {:ok, provision_result()} | {:error, term()}
