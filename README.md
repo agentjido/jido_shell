@@ -1,7 +1,7 @@
 # Jido.Shell
 
 > [!WARNING]
-> **Deprecated.** `jido_shell` is in maintenance mode and gets no new features. `Jido.Shell` continues in [jido_realm](https://github.com/agentjido/jido_realm); the move is tracked in [jido_realm#62](https://github.com/agentjido/jido_realm/issues/62). This repository accepts only critical fixes. The package was never published to Hex.
+> **Deprecated.** `jido_shell` is in maintenance mode and gets no new features. `Jido.Shell` has moved to [jido_realm](https://github.com/agentjido/jido_realm). To switch, follow the [migration guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/migrating-from-shell-and-vfs.md). This repository accepts only critical fixes. The package was never published to Hex.
 
 [![Hex.pm](https://img.shields.io/hexpm/v/jido_shell.svg)](https://hex.pm/packages/jido_shell)
 [![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg)](https://hexdocs.pm/jido_shell/)
