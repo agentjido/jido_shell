@@ -3,7 +3,7 @@ defmodule Jido.Shell.MixProject do
 
   @version "3.0.0"
   @source_url "https://github.com/agentjido/jido_shell"
-  @description "Virtual workspace shell for LLM-human collaboration in the AgentJido ecosystem"
+  @description "Deprecated: Jido.Shell continues in jido_realm (https://github.com/agentjido/jido_realm, see jido_realm#62). This repository accepts only critical fixes."
 
   def project do
     [
