@@ -7,12 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Deprecated
-- `jido_shell` is deprecated and in maintenance mode. `Jido.Shell` continues in
-  [jido_realm](https://github.com/agentjido/jido_realm); see
-  [jido_realm#62](https://github.com/agentjido/jido_realm/issues/62). This
-  repository accepts only critical fixes.
-
 ### Changed
 - Renamed session namespace to explicit shell session modules:
   - `Jido.Shell.ShellSession`,
