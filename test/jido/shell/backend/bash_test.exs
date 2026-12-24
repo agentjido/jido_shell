@@ -328,6 +328,25 @@ defmodule Jido.Shell.Backend.BashTest do
       refute_receive {:jido_shell_session, ^session_id, {:output, _}}, 100
     end
 
+    test "output limit counts stdout and stderr together across chunks", %{workspace_id: wid} do
+      session_id = start_session(wid)
+      limits = [execution_context: %{limits: %{max_output_bytes: 10}}]
+
+      # 6 + 5 bytes exceeds 10 even though each chunk fits on its own.
+      {:ok, :accepted} = ShellSessionServer.run_command(session_id, "echo 12345; echo 1234 >&2", limits)
+      assert_receive {:jido_shell_session, ^session_id, {:output, "12345\n"}}, @event_timeout
+
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}},
+                     @event_timeout
+
+      refute_received {:jido_shell_session, ^session_id, {:output_stderr, _}}
+
+      # The count starts again for each command.
+      {:ok, :accepted} = ShellSessionServer.run_command(session_id, "echo 12345; echo 123 >&2", limits)
+      assert {:ok, "12345\n", "123\n"} = receive_output(session_id)
+    end
+
     test "enforces runtime limit and keeps session reusable", %{workspace_id: wid} do
       session_id = start_session(wid)
 

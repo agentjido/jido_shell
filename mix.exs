@@ -83,11 +83,17 @@ defmodule Jido.Shell.MixProject do
       {:git_hooks, "~> 0.8", only: [:dev, :test], runtime: false},
       {:git_ops, "~> 2.9", only: :dev, runtime: false},
       {:mimic, "~> 2.0", only: :test},
+      {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false},
       {:stream_data, "~> 1.0", only: [:dev, :test]},
 
       # Code generation
       {:igniter, "~> 0.7", optional: true}
     ]
+  end
+
+  # Plumbline requires Elixir 1.20. Keep the dependency in the lock on older versions.
+  defp plumbline_envs do
+    if Version.match?(System.version(), "~> 1.20"), do: [:dev, :test], else: []
   end
 
   defp vfs_dep do
@@ -164,19 +170,42 @@ defmodule Jido.Shell.MixProject do
           Jido.Shell.Backend.Lua,
           Jido.Shell.Backend.Local,
           Jido.Shell.Backend.Sprite,
-          Jido.Shell.Backend.SSH
+          Jido.Shell.Backend.SSH,
+          Jido.Shell.Backend.Bash.JidoInterop,
+          Jido.Shell.Backend.Bash.VfsAdapter,
+          Jido.Shell.Backend.Lua.JidoApi,
+          Jido.Shell.Backend.Lua.Session,
+          Jido.Shell.Backend.OutputLimiter
         ],
         Environments: [
           Jido.Shell.Environment,
           Jido.Shell.Environment.Sprite
         ],
+        Execution: [
+          Jido.Shell.Exec,
+          Jido.Shell.StreamJson
+        ],
+        Sandbox: [
+          Jido.Shell.Sandbox.Bash,
+          Jido.Shell.Sandbox.NetworkPolicy
+        ],
         Commands: ~r/Jido\.Shell\.Command.*/,
         "Virtual Filesystem": [
           Jido.Shell.VFS,
+          Jido.Shell.VFS.Mount,
           Jido.Shell.VFS.MountTable
         ],
         Transports: [
           Jido.Shell.Transport.IEx
+        ],
+        Guardrails: [
+          Jido.Shell.Guardrails,
+          Jido.Shell.Guardrails.Rule
+        ],
+        "Mix Tasks": [
+          Mix.Tasks.JidoShell,
+          Mix.Tasks.JidoShell.Guardrails,
+          Mix.Tasks.JidoShell.Install
         ],
         Internals: [
           Jido.Shell.CommandRunner,

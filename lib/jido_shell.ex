@@ -17,12 +17,17 @@ defmodule Jido.Shell do
 
   ## Quick Start
 
-      # Start a session
-      {:ok, session_id} = Jido.Shell.ShellSession.start("my_workspace")
+      # Start a session with an in-memory filesystem
+      {:ok, session} = Jido.Shell.Agent.new("my_workspace")
 
-      # Run commands
-      Jido.Shell.ShellSessionServer.run_command(session_id, "pwd")
-      Jido.Shell.ShellSessionServer.run_command(session_id, "ls")
+      # Run commands synchronously
+      {:ok, "/\n"} = Jido.Shell.Agent.run(session, "pwd")
+      {:ok, _listing} = Jido.Shell.Agent.run(session, "ls")
+
+      :ok = Jido.Shell.Agent.stop(session)
+
+  For streaming output, subscribe to a session with
+  `Jido.Shell.ShellSessionServer.subscribe/2`.
 
   """
 
@@ -31,12 +36,13 @@ defmodule Jido.Shell do
 
   ## Examples
 
-      iex> Jido.Shell.version()
-      "3.0.0-dev"
+      iex> {:ok, %Version{}} = Version.parse(Jido.Shell.version())
 
   """
   @spec version() :: String.t()
   def version do
-    Application.spec(:jido_shell, :vsn) |> to_string()
+    # Load the application spec so the version is available before the app starts.
+    _ = Application.load(:jido_shell)
+    :jido_shell |> Application.spec(:vsn) |> to_string()
   end
 end

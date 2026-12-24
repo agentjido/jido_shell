@@ -17,8 +17,20 @@ defmodule Jido.Shell.Backend.Lua.JidoApi do
 
   @commands ~w(echo pwd ls cat cd mkdir write sleep seq env rm cp)
 
+  @doc """
+  Returns the private Lua key that holds the evaluation context.
+
+  The context map carries `:workspace_id`, `:cwd`, `:env`, `:emit` and the
+  optional `:session_id` and `:execution_context` that `jido.*` calls use.
+  """
+  @spec context_key() :: atom()
   def context_key, do: @context_key
 
+  @doc """
+  Replaces the Lua `print` global so printed values go to the context's
+  `:emit` function as shell output.
+  """
+  @spec install_globals(Lua.t()) :: Lua.t()
   def install_globals(%Lua{} = lua) do
     Lua.set!(lua, [:print], fn args, state -> print(args, state) end)
   end

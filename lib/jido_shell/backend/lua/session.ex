@@ -13,17 +13,32 @@ defmodule Jido.Shell.Backend.Lua.Session do
   alias Jido.Shell.Error
 
   @type eval_context :: map()
+  @type eval_result :: {:ok, nil | {:state_update, map()}} | {:error, Error.t()}
 
+  @doc "Starts a holder linked to the caller with `lua` as its state."
+  @spec new(Lua.t()) :: GenServer.on_start()
   def new(%Lua{} = lua) do
     GenServer.start_link(__MODULE__, lua)
   end
 
+  @doc """
+  Evaluates `script` in the caller process against the held Lua state.
+
+  `context` is the map that `Jido.Shell.Backend.Lua.JidoApi` reads during the
+  call. On success the new Lua state is committed back to the holder and the
+  result is `{:ok, {:state_update, changes}}` when `:cwd` or `:env` changed,
+  or `{:ok, nil}` otherwise. Syntax, runtime and output limit failures return
+  `{:error, %Jido.Shell.Error{}}` and leave the held state unchanged.
+  """
+  @spec eval(pid(), String.t(), eval_context()) :: eval_result()
   def eval(pid, script, context) when is_pid(pid) and is_binary(script) and is_map(context) do
     with {:ok, lua} <- checkout(pid) do
       do_eval(pid, lua, script, context)
     end
   end
 
+  @doc "Stops the holder. Returns `:ok` even when it has already exited."
+  @spec stop(pid()) :: :ok
   def stop(pid) when is_pid(pid) do
     GenServer.stop(pid)
   catch

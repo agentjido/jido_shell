@@ -3,6 +3,8 @@ defmodule Jido.Shell.ExecTest do
 
   alias Jido.Shell.Exec
 
+  doctest Exec
+
   defmodule FakeShellAgent do
     def run(session_id, command, opts) do
       send(self(), {:shell_run, session_id, command, opts})

@@ -144,7 +144,7 @@ defmodule Jido.Shell.Agent do
   @doc """
   Gets the current session state.
   """
-  @spec state(session()) :: {:ok, Jido.Shell.ShellSession.State.t()}
+  @spec state(session()) :: {:ok, Jido.Shell.ShellSession.State.t()} | {:error, Jido.Shell.Error.t()}
   def state(session_id) do
     ShellSessionServer.get_state(session_id)
   end
