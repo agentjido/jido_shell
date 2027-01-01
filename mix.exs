@@ -83,7 +83,7 @@ defmodule Jido.Shell.MixProject do
       {:git_hooks, "~> 0.8", only: [:dev, :test], runtime: false},
       {:git_ops, "~> 2.9", only: :dev, runtime: false},
       {:mimic, "~> 2.0", only: :test},
-      {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false},
+      {:plumbline, "1.0.0-rc.3", only: plumbline_envs(), runtime: false},
       {:stream_data, "~> 1.0", only: [:dev, :test]},
 
       # Code generation
