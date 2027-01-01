@@ -73,7 +73,7 @@ defmodule Jido.Shell.MixProject do
       {:zoi, "~> 0.19.0 or ~> 0.20.0"},
       vfs_dep(),
       {:bash, "~> 0.6.0", optional: true},
-      {:lua, "~> 1.0.0-rc.1"},
+      {:lua, "~> 1.1.0"},
 
       # Dev/Test dependencies
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
